@@ -21,7 +21,7 @@ Kelompok **donorkita** (Kelas K02, tema Health & Wellbeing): Reza Nashwan Faizi 
 | 3a | auth-service: akun, JWT + refresh token, API key kelompok lain, akun uji | selesai |
 | 3b | Docker Compose (core, auth, gateway, tunnel) dan gateway Nginx | selesai |
 | 3c | Mock mode (AGENTS.md bagian 7) | selesai |
-| 4 | Deploy STB dan Cloudflare Tunnel | berjalan di STB (mock aktif, tunnel tersambung); menunggu hostname publik dari asisten |
+| 4 | Deploy STB dan Cloudflare Tunnel | berjalan di `https://donorkita.stei.site/api` (mock aktif; cloudflared di host → nginx aaPanel :80 → gateway :8081) |
 | 5 | README.pdf, API Registry, API key untuk kelompok lain | API key dibuat; README.pdf tersedia; Registry menunggu hostname |
 | 6 | Layanan Integrasi (Tugas 3) di luar STB: DonorKita × KotaSiaga × JelajahLokal | kode dan tes selesai; deploy Vercel dan API key kelompok lain menunggu |
 
@@ -36,7 +36,7 @@ perjalanan untuk pendonor. Layanan ini di-deploy ke Vercel (bukan STB) dan dipak
 ![Arsitektur DonorKita](docs/arsitektur.png)
 
 Klien (aplikasi mobile dengan JWT, kelompok lain dengan `X-API-Key`) masuk lewat Cloudflare ke
-`https://donorkita.stei.site`. Kontainer `tunnel` membuka koneksi keluar ke Cloudflare, jadi tidak ada
+`https://donorkita.stei.site`. cloudflared (service di host STB) membuka koneksi keluar ke Cloudflare dan meneruskan `/api/` lewat nginx aaPanel di port 80 ke gateway, jadi tidak ada
 port STB yang dibuka ke internet. Gateway Nginx meneruskan `/api/auth/*` ke `auth` dan `/api/*` ke
 `core`. Core memverifikasi API key ke auth lewat jaringan internal Docker.
 
@@ -359,24 +359,60 @@ ufw allow 8081/tcp                       # opsional: akses dari laptop lewat LAN
 
 ### 3. Cloudflare Tunnel ke `https://donorkita.stei.site`
 
-1. Pastikan nama `donorkita` sudah dipesan di API Registry kelas.
-2. Login ke akun Cloudflare kelas (lihat slide brief), buka **Networks > Tunnels > Create a tunnel >
-   Cloudflared**, beri nama `k02-donorkita`.
-3. Pada langkah instal connector, salin **token saja** (string panjang setelah `--token` atau setelah
-   `service install`). Jangan jalankan perintah instal yang ditampilkan.
-4. Tab **Public Hostname > Add**: Subdomain `donorkita`, Domain `stei.site`, Path kosong,
-   Type `HTTP`, URL `gateway:80`. Simpan, lalu logout.
-5. Di STB:
+Konfigurasi yang dipakai di STB K02 (hostname dibuat asisten di akun Cloudflare kelas):
+
+```
+Cloudflare  ──►  cloudflared (service di host STB)  ──►  nginx aaPanel :80  ──►  gateway Docker :8081
+                 donorkita.stei.site/^/api(/.*)?$  →  http://localhost:80
+                 donorkita.stei.site (lainnya)      →  https://localhost:1122 (aaPanel)
+```
+
+Karena hostname mengarah ke `localhost:80`, cloudflared berjalan sebagai service di host (bukan kontainer
+`tunnel`), dan nginx aaPanel di port 80 meneruskan `/api/` ke gateway DonorKita.
+
+1. Reverse proxy di nginx aaPanel (`/www/server/panel/vhost/nginx/donorkita.stei.site.conf`):
+
+```nginx
+server {
+    listen 80;
+    server_name donorkita.stei.site;
+    location /api/ {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_read_timeout 30s;
+    }
+    location = /api { return 301 /api/; }
+    location / { return 404; }
+}
+```
 
 ```bash
-nano .env                                # TUNNEL_TOKEN=<token>
-docker compose --profile tunnel up -d
-docker compose logs tunnel | tail -5     # "Registered tunnel connection"
+/www/server/nginx/sbin/nginx -t && /www/server/nginx/sbin/nginx -s reload
+curl -s -H "Host: donorkita.stei.site" http://127.0.0.1/api/health   # {"status":"ok"}
+```
+
+2. cloudflared di host, memakai token dari `.env` (`TUNNEL_TOKEN`). Repo apt Docker untuk Debian 13
+   dapat membuat `apt-get update` gagal, jadi paket .deb diambil langsung:
+
+```bash
+curl -fL -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64.deb
+dpkg -i /tmp/cloudflared.deb
+set -a; . ./.env; set +a
+cloudflared service install "$TUNNEL_TOKEN"
+systemctl enable --now cloudflared
+journalctl -u cloudflared --since "2 min ago" | grep Registered   # "Registered tunnel connection"
 curl https://donorkita.stei.site/api/health
 ```
 
+Kontainer `tunnel` (profil `tunnel` di `docker-compose.yml`) tetap tersedia untuk hostname yang diarahkan ke
+`gateway:80`, tetapi tidak dijalankan bersamaan dengan service host karena memakai token yang sama.
+
 Aturan akun bersama: hanya ubah tunnel dan hostname milik sendiri, jangan ubah pengaturan lain,
 dan jangan menyimpan kredensial akun atau token di repositori.
+
+**Jam STB.** STB tidak punya baterai jam. Bila internet STB putus lalu menyala lagi, cek
+`timedatectl` (harus `System clock synchronized: yes`); jam yang mundur membuat tunnel gagal tersambung.
 
 ### 4. API key untuk kelompok lain
 
@@ -397,7 +433,7 @@ Nilai `key` hanya tampil sekali; kirim ke kelompok terkait lewat jalur pribadi.
 
 ```bash
 cd /www/apps/donorkita
-git pull && docker compose --profile tunnel up -d --build    # perbarui dari GitHub
+git pull && docker compose up -d --build    # perbarui dari GitHub (tunnel berjalan sebagai service host)
 docker compose logs -f core                                  # log (ganti nama service)
 docker compose restart core                                  # restart satu service
 # Backup basis data (aman saat layanan berjalan)
@@ -409,7 +445,7 @@ docker compose cp core:/data/backup-core.db ./backup-core-$(date +%F).db
 |---|---|
 | Build gagal mengunduh paket | DNS STB; pastikan `/etc/netplan/30-eth0-static.yaml` memakai `1.1.1.1`, `8.8.8.8` |
 | `port is already allocated` | Port 8081 terpakai; ubah `GATEWAY_PORT` di `.env` |
-| Tunnel *Inactive/Down* | Token salah atau STB offline; cek `.env` dan `docker compose logs tunnel` |
+| Tunnel *Inactive/Down* | Token salah, STB offline, atau jam STB mundur; cek `journalctl -u cloudflared`, `timedatectl`, `ping 1.1.1.1` |
 | Error 502 di domain | URL hostname bukan `gateway:80`, atau gateway belum healthy (`docker compose ps`) |
 | Kontainer berhenti karena memori | Matikan layanan lain yang tidak dipakai (`docker compose down` di folder proyek lain) |
 
