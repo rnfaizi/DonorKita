@@ -23,7 +23,7 @@ BASE = "https://donorkita.stei.site"
 spec = app.openapi()
 if which == "integration":
     # Layanan integrasi berjalan di Render (luar STB); ganti URL ini bila nama service di Render berbeda.
-    spec["servers"] = [{"url": os.getenv("INTEGRATION_PUBLIC_URL", "https://donorkita-integration.vercel.app")}]
+    spec["servers"] = [{"url": os.getenv("INTEGRATION_PUBLIC_URL", "https://donor-kita.vercel.app")}]
 else:
     spec["servers"] = [{"url": BASE + ("/api" if which == "core" else "/api/auth")}]
 schemes = {"BearerJWT": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}

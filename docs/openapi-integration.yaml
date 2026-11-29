@@ -320,4 +320,4 @@ components:
       in: header
       name: X-API-Key
 servers:
-- url: https://donorkita-integration.vercel.app
+- url: https://donor-kita.vercel.app

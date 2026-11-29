@@ -12,7 +12,7 @@ Dari ketiganya layanan ini menghitung **SaranPerjalanan**: `go` (aman berangkat)
 `avoid` (sebaiknya tunda), atau `unknown` (data kota belum tersedia).
 
 Layanan berjalan **di luar STB** (Vercel, sebagai satu Vercel Function), sesuai aturan klaster bahwa lapisan
-integrasi tidak boleh di STB. URL: `https://donorkita-integration.vercel.app` (nama final mengikuti project Vercel).
+integrasi tidak boleh di STB. URL: `https://donor-kita.vercel.app` .
 
 ## Arsitektur
 
@@ -106,7 +106,7 @@ bagian `[tool.vercel]`), dan dependensinya dibaca dari `pyproject.toml`.
    - **Root Directory**: `integration-service`
    - **Framework Preset**: FastAPI (terdeteksi otomatis; bila tidak, pilih *Other*)
    - **Environment Variables**: isi sesuai `.env.example` (lihat tabel di bawah)
-4. Klik **Deploy**, lalu cek `https://donorkita-integration.vercel.app/health` dan `/integration/status`.
+4. Klik **Deploy**, lalu cek `https://donor-kita.vercel.app/health` dan `/integration/status`.
 
 | Variabel | Isi |
 |---|---|
