@@ -212,3 +212,18 @@ def test_live_donorkita_down_is_503(monkeypatch):
 ])
 def test_travel_advice(area, route, level):
     assert domain.travel_advice(area, route)["level"] == level
+
+
+def test_works_without_lifespan(monkeypatch):
+    """Serverless bisa memanggil app tanpa menjalankan lifespan; klien HTTP harus dibuat saat dibutuhkan."""
+    fake = FakeUpstreams()
+    for k, v in {**LIVE_ENV, "INTEGRATION_API_KEYS": "test-key", "MOCK_MODE": "false"}.items():
+        monkeypatch.setenv(k, v)
+    app = build_app(Settings())
+    import app.upstream as up
+    real = up.httpx.AsyncClient
+    monkeypatch.setattr(up.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(fake.handler), **kw))
+    c = TestClient(app)  # tanpa "with": lifespan tidak dijalankan
+    r = c.get("/donation-events/evt_1/trip", headers=KEY)
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["area"]["risk_level"] == "danger"

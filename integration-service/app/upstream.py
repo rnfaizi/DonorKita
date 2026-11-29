@@ -137,6 +137,8 @@ class Upstream:
             hdrs["X-API-Key"] = self.api_key
         hdrs.update(headers or {})
         url = f"{self.base_url}{path}"
+        if self.client is None:  # serverless (Vercel) bisa memanggil tanpa lifespan; buat klien saat dibutuhkan
+            self.client = httpx.AsyncClient(follow_redirects=False)
         for attempt in (1, 2):
             start = time.monotonic()
             if self.forced_down:

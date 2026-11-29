@@ -1,0 +1,13 @@
+[project]
+name = "donorkita-integration"
+version = "1.0.0"
+description = "Layanan Integrasi DonorKita x KotaSiaga x JelajahLokal (Tugas 3 II3160)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.162.5",
+    "httpx==0.28.1",
+]
+
+# Vercel: muat objek `app` dari app/main.py.
+[tool.vercel]
+entrypoint = "app.main:app"

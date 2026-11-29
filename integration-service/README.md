@@ -11,13 +11,13 @@ Layanan baru yang menggabungkan tiga microservice klaster K02 menjadi informasi 
 Dari ketiganya layanan ini menghitung **SaranPerjalanan**: `go` (aman berangkat), `caution` (hati-hati),
 `avoid` (sebaiknya tunda), atau `unknown` (data kota belum tersedia).
 
-Layanan berjalan **di luar STB** (Render), sesuai aturan klaster bahwa lapisan integrasi tidak boleh di STB.
-URL: `https://donorkita-integration.onrender.com` (nama final mengikuti service di Render).
+Layanan berjalan **di luar STB** (Vercel, sebagai satu Vercel Function), sesuai aturan klaster bahwa lapisan
+integrasi tidak boleh di STB. URL: `https://donorkita-integration.vercel.app` (nama final mengikuti project Vercel).
 
 ## Arsitektur
 
 ```
-Aplikasi mobile DonorKita ──Bearer JWT DonorKita──►  Layanan Integrasi (Render, FastAPI)
+Aplikasi mobile DonorKita ──Bearer JWT DonorKita──►  Layanan Integrasi (Vercel, FastAPI)
 Kelompok lain / uji      ──X-API-Key──────────────►  │
                                                      ├─ Adaptor DonorKita ──► donorkita.stei.site/api   (STB K02)
                                                      ├─ Adaptor KotaSiaga ──► 2bintang1hati.stei.site/api
@@ -94,16 +94,33 @@ uvicorn app.main:app --port 8000 --env-file .env   # buka http://127.0.0.1:8000/
 pip install pytest && python -m pytest -q          # 18 tes
 ```
 
-## Deploy ke Render
+## Deploy ke Vercel
 
-1. Push repo ke GitHub. `render.yaml` di root repo sudah berisi Blueprint untuk service ini.
-2. Di [dashboard.render.com](https://dashboard.render.com): **New → Blueprint**, pilih repo `rnfaizi/DonorKita`,
-   lalu **Apply**. Render membangun `integration-service/Dockerfile` (paket gratis, region Singapore).
-3. Isi environment yang ditandai rahasia:
-   - `DONORKITA_API_KEY`: buat di STB lewat `POST /api/auth/api-keys` (akun admin) dengan nama "Layanan Integrasi".
-   - `KOTASIAGA_API_KEY`, `JELAJAHLOKAL_API_KEY`: dari kelompok masing-masing. Selama kosong, upstream itu tiruan.
-   - `INTEGRATION_API_KEYS`: key untuk uji coba atau kelompok lain (`openssl rand -hex 16`), dipisah koma.
-4. Cek: `curl https://donorkita-integration.onrender.com/health` dan `/integration/status`.
+Vercel menjalankan FastAPI sebagai satu Vercel Function. Entrypoint-nya `app.main:app` (`pyproject.toml`,
+bagian `[tool.vercel]`), dan dependensinya dibaca dari `pyproject.toml`.
 
-Paket gratis Render tidur setelah sekitar 15 menit tanpa permintaan; permintaan pertama butuh hingga sekitar
-50 detik. Aplikasi mobile memberi batas waktu 60 detik untuk layanan ini dan menampilkan pesan memuat.
+1. Push repo ke GitHub.
+2. Di [vercel.com](https://vercel.com), login dengan GitHub, lalu **Add New → Project** → import `rnfaizi/DonorKita`.
+3. Pada **Configure Project**:
+   - **Project Name**: `donorkita-integration`
+   - **Root Directory**: `integration-service`
+   - **Framework Preset**: FastAPI (terdeteksi otomatis; bila tidak, pilih *Other*)
+   - **Environment Variables**: isi sesuai `.env.example` (lihat tabel di bawah)
+4. Klik **Deploy**, lalu cek `https://donorkita-integration.vercel.app/health` dan `/integration/status`.
+
+| Variabel | Isi |
+|---|---|
+| `DONORKITA_BASE_URL` | `https://donorkita.stei.site/api` |
+| `DONORKITA_API_KEY` | key dari `POST /api/auth/api-keys` DonorKita (akun admin) |
+| `KOTASIAGA_BASE_URL` / `KOTASIAGA_API_KEY` | `https://2bintang1hati.stei.site/api` / key dari KotaSiaga (kosong = tiruan) |
+| `JELAJAHLOKAL_BASE_URL` / `JELAJAHLOKAL_API_KEY` | `https://chitatomigoreng.stei.site/api` / key dari JelajahLokal (kosong = tiruan) |
+| `INTEGRATION_API_KEYS` | key uji coba atau kelompok lain, dipisah koma |
+| `MOCK_ADMIN_API_KEY` | key untuk `POST /_mock/scenario` |
+| `MOCK_UPSTREAM_DONORKITA` | `true` selama `donorkita.stei.site` belum dapat diakses, lalu `false` |
+
+Setiap perubahan environment baru berlaku setelah **Redeploy** (tab Deployments → titik tiga → Redeploy).
+Log panggilan lintas kelompok (`outbound: …`) terlihat di tab **Logs** project Vercel.
+
+Catatan serverless: cache disimpan di memori instance. Vercel memakai ulang instance yang masih hangat, sehingga
+cache dan data `stale` bekerja selama instance hidup; setelah lama tidak dipakai, instance baru mulai dengan cache
+kosong. Untuk host berbasis Docker tersedia `Dockerfile` (port dari env `PORT`).
