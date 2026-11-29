@@ -1,0 +1,34 @@
+# Blueprint Render untuk Layanan Integrasi DonorKita (Tugas 3). Hanya integration-service yang di-deploy
+# ke Render; core-service dan auth-service tetap di STB.
+services:
+  - type: web
+    name: donorkita-integration
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./integration-service/Dockerfile
+    dockerContext: ./integration-service
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - integration-service/**
+    envVars:
+      - key: DONORKITA_BASE_URL
+        value: https://donorkita.stei.site/api
+      - key: KOTASIAGA_BASE_URL
+        value: https://2bintang1hati.stei.site/api
+      - key: JELAJAHLOKAL_BASE_URL
+        value: https://chitatomigoreng.stei.site/api
+      - key: DONORKITA_API_KEY
+        sync: false
+      - key: KOTASIAGA_API_KEY
+        sync: false
+      - key: JELAJAHLOKAL_API_KEY
+        sync: false
+      - key: INTEGRATION_API_KEYS
+        sync: false
+      - key: MOCK_ADMIN_API_KEY
+        generateValue: true
+      - key: MOCK_MODE
+        value: "false"

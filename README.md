@@ -23,6 +23,14 @@ Kelompok **donorkita** (Kelas K02, tema Health & Wellbeing): Reza Nashwan Faizi 
 | 3c | Mock mode (AGENTS.md bagian 7) | selesai |
 | 4 | Deploy STB dan Cloudflare Tunnel | berjalan di STB (mock aktif, tunnel tersambung); menunggu hostname publik dari asisten |
 | 5 | README.pdf, API Registry, API key untuk kelompok lain | API key dibuat; README.pdf tersedia; Registry menunggu hostname |
+| 6 | Layanan Integrasi (Tugas 3) di luar STB: DonorKita × KotaSiaga × JelajahLokal | kode dan tes selesai; deploy Render dan API key kelompok lain menunggu |
+
+## Layanan Integrasi (Tugas 3)
+
+Folder [`integration-service/`](integration-service/README.md) berisi layanan baru yang menggabungkan kegiatan
+donor DonorKita, risiko wilayah dan rute aman KotaSiaga, serta destinasi wisata JelajahLokal menjadi informasi
+perjalanan untuk pendonor. Layanan ini di-deploy ke Render (bukan STB) lewat `render.yaml` dan dipakai aplikasi
+mobile. Kontraknya ada di `docs/openapi-integration.yaml`.
 
 ## Arsitektur deploy
 

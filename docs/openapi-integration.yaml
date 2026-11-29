@@ -1,0 +1,323 @@
+openapi: 3.1.0
+info:
+  title: DonorKita Integration Service
+  description: Layanan integrasi DonorKita × KotaSiaga × JelajahLokal (Tugas 3 II3160).
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      summary: Cek layanan hidup
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /integration/status:
+    get:
+      summary: Mode dan kesegaran tiap upstream (tanpa rahasia)
+      operationId: integration_status_integration_status_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /donation-events/nearby:
+    get:
+      summary: Kegiatan donor terdekat beserta risiko wilayah dan cuaca
+      operationId: events_nearby_donation_events_nearby_get
+      parameters:
+      - name: lat
+        in: query
+        required: true
+        schema:
+          type: number
+          maximum: 90
+          minimum: -90
+          title: Lat
+      - name: lon
+        in: query
+        required: true
+        schema:
+          type: number
+          maximum: 180
+          minimum: -180
+          title: Lon
+      - name: radius_m
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50000
+          minimum: 500
+          default: 10000
+          title: Radius M
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 20
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-api-key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /donation-events/{event_id}/trip:
+    get:
+      summary: 'Rencana perjalanan ke kegiatan donor: kondisi lokasi, rute aman, destinasi
+        sekitar'
+      operationId: event_trip_donation_events__event_id__trip_get
+      parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Event Id
+      - name: from_lat
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            maximum: 90
+            minimum: -90
+          - type: 'null'
+          title: From Lat
+      - name: from_lon
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            maximum: 180
+            minimum: -180
+          - type: 'null'
+          title: From Lon
+      - name: dest_radius_m
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 500
+          default: 3000
+          title: Dest Radius M
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-api-key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /invitations/{invitation_id}/trip:
+    get:
+      summary: Rencana perjalanan untuk undangan donor (khusus pendonor, JWT DonorKita)
+      operationId: invitation_trip_invitations__invitation_id__trip_get
+      parameters:
+      - name: invitation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Invitation Id
+      - name: from_lat
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            maximum: 90
+            minimum: -90
+          - type: 'null'
+          title: From Lat
+      - name: from_lon
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+            maximum: 180
+            minimum: -180
+          - type: 'null'
+          title: From Lon
+      - name: dest_radius_m
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 500
+          default: 3000
+          title: Dest Radius M
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      - name: x-api-key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /_mock/scenario:
+    post:
+      summary: Matikan satu upstream (demo stale) atau pulihkan
+      operationId: scenario__mock_scenario_post
+      parameters:
+      - name: x-api-key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Scenario'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    Scenario:
+      properties:
+        name:
+          type: string
+          title: Name
+        upstream:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Upstream
+      type: object
+      required:
+      - name
+      title: Scenario
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    BearerJWT:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+servers:
+- url: https://donorkita-integration.onrender.com
