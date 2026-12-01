@@ -45,6 +45,7 @@ services:
       - "${GATEWAY_PORT:-8081}:80"
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./gateway/docs:/usr/share/nginx/html/docs:ro
     mem_limit: 64m
     cpus: 0.25
     healthcheck:

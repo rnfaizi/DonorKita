@@ -12,6 +12,9 @@ Kelompok **donorkita** (Kelas K02, tema Health & Wellbeing): Reza Nashwan Faizi 
 
 > Versi PDF untuk pengumpulan: `README.pdf`, dibuat dari file ini dengan `python tools/build_readme_pdf.py`.
 
+**Dokumentasi API interaktif (Swagger UI):** https://donorkita.stei.site/api/docs/ · kontrak OpenAPI gabungan
+core + auth: https://donorkita.stei.site/api/openapi.yaml (dibangun dengan `python tools/build_api_docs.py`).
+
 ## Status pengerjaan
 
 | Tahap | Isi | Status |
