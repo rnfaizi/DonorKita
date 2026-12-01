@@ -19,59 +19,40 @@ BASE = "https://donorkita.stei.site/api"
 AUTH_HEADERS = {"authorization", "x-api-key"}
 
 DESCRIPTION = f"""\
-Layanan inti **DonorKita** (Health & Wellbeing, K02): mempertemukan permintaan darah dari rumah sakit
-dengan pendonor sukarela terdekat yang memenuhi syarat, serta kegiatan donor, stok darah, dan
-notifikasi. Microservice berjalan di STB kelompok dan diakses lewat Cloudflare Tunnel.
+Layanan inti DonorKita (Health & Wellbeing, K02): mempertemukan permintaan darah dari rumah sakit dengan
+pendonor sukarela terdekat, serta kegiatan donor, stok darah, dan notifikasi.
 
-**Kontrak.** Mengikuti AGENTS.md klaster (Smart City × Tourism × Health). Setelah terdaftar di API
-Registry hanya ada perubahan aditif; perubahan yang merusak kontrak diberitahukan dulu ke KotaSiaga dan
-JelajahLokal.
+## Autentikasi
 
-**Autentikasi** (klik **Authorize**)
-- Kelompok lain (server ke server): header `X-API-Key` berisi key kelompok masing-masing (minta ke tim
-  DonorKita; dapat dicabut). Endpoint baca publik (`/donation-events`, `/blood-stock`, `/requests/summary`,
-  `/facilities`, `/changes`) menerima `X-API-Key` atau JWT.
-- Pengguna aplikasi: `POST /auth/login`, lalu `Authorization: Bearer <access_token>`.
-  Peran: `donor`, `requester`, `staff`, `admin`. Access token 12 jam; perbarui lewat `POST /auth/refresh`.
-- Akun uji (data uji): `pendonor@demo.test`, `pemohon@demo.test`, `petugas@demo.test`.
+| Pemanggil | Header | Keterangan |
+|---|---|---|
+| Kelompok lain | `X-API-Key` | Key per kelompok, dapat dicabut. Minta ke tim DonorKita. |
+| Pengguna aplikasi | `Authorization: Bearer <jwt>` | Dari `POST /auth/login`; berlaku 12 jam, perbarui lewat `POST /auth/refresh`. |
 
-**Format respons**
-- Sukses: `{{"data": ..., "meta": {{"seq", "updated_at", "source", "stale"}}}}`. `meta.seq` naik setiap
-  data berubah; pakai `GET /changes?since=<seq>` untuk pembaruan live (polling 5–10 detik).
-- Error: `{{"error": {{"code", "message", "request_id"}}}}` dengan kode `invalid_api_key`, `invalid_token`,
-  `invalid_credentials`, `forbidden`, `not_found`, `conflict`, `validation_error`, `rate_limited`,
-  `upstream_unavailable`, `internal_error`.
+## Format respons
 
-**Konvensi.** JSON, kunci `snake_case`, enum huruf kecil, waktu ISO 8601 UTC (`Z`), jarak meter,
-koordinat `lat`/`lon` WGS84, `bbox` = `min_lon,min_lat,max_lon,max_lat`, daftar memakai `limit`
-(maks 200) dan `offset` dengan `meta.total`.
+Sukses `{{"data", "meta": {{"seq", "updated_at", "source", "stale"}}}}`; error `{{"error": {{"code", "message", "request_id"}}}}`.
+Pembaruan live: `GET /changes?since=<meta.seq>` setiap 5-10 detik.
 
-**Batas pemanggilan.** Gateway membatasi 10 permintaan/detik per IP (login 10/menit);
-lewat batas: `429 rate_limited` dengan `Retry-After`.
-
-**Mock mode.** Saat `meta.source = "mock"`, data uji bergerak sendiri untuk demo (input diacak, aturan
-domain tetap berjalan).
-
-**Layanan Integrasi (Tugas 3).** Aplikasi mobile mengambil data KotaSiaga dan JelajahLokal lewat
-`https://donor-kita.vercel.app` (dokumentasi: `/docs`), bukan langsung dari API ini.
-
-Repo: https://github.com/rnfaizi/DonorKita · Base URL: `{BASE}`
+Repo: https://github.com/rnfaizi/DonorKita
 """
 
 TAGS = [
-    ("umum", "Cek layanan hidup."),
-    ("auth", "Identitas & Akses: daftar, login (JWT), refresh token, akun saat ini."),
-    ("kegiatan-donor", "Kegiatan donor terjadwal, slot per jam, dan reservasi. Endpoint baca terbuka untuk kelompok lain."),
-    ("stok-darah", "Stok darah per fasilitas (cukup / menipis / kritis). Terbuka untuk kelompok lain."),
-    ("lokasi", "Fasilitas kesehatan: UDD, rumah sakit, BDRS. Terbuka untuk kelompok lain."),
-    ("permintaan-darah", "Permintaan darah dari RS: pengajuan, verifikasi petugas, ringkasan per wilayah."),
-    ("pencocokan", "Undangan untuk pendonor yang cocok, kode kedatangan, dan progres pencarian."),
-    ("pendonor", "Profil pendonor, pra-skrining, kelayakan, dan riwayat donor."),
-    ("notifikasi", "Notifikasi dalam aplikasi."),
-    ("perubahan", "Umpan perubahan untuk pembaruan live (`since=<meta.seq>`)."),
-    ("admin", "Khusus admin: akun petugas dan API key kelompok lain."),
-    ("mock", "Hanya saat MOCK_MODE=true; memerlukan API key admin mock."),
+    ("umum", "Umum", "Cek layanan hidup."),
+    ("auth", "Autentikasi", "Daftar akun, login (JWT), refresh token, akun saat ini."),
+    ("kegiatan-donor", "Kegiatan donor", "Kegiatan donor terjadwal, slot per jam, dan reservasi. Endpoint baca terbuka untuk kelompok lain."),
+    ("stok-darah", "Stok darah", "Stok darah per fasilitas (cukup / menipis / kritis). Terbuka untuk kelompok lain."),
+    ("lokasi", "Fasilitas", "Fasilitas kesehatan: UDD, rumah sakit, BDRS. Terbuka untuk kelompok lain."),
+    ("permintaan-darah", "Permintaan darah", "Pengajuan permintaan darah, verifikasi petugas, ringkasan per wilayah."),
+    ("pencocokan", "Pencocokan & undangan", "Undangan untuk pendonor yang cocok, kode kedatangan, dan progres pencarian."),
+    ("pendonor", "Pendonor", "Profil pendonor, pra-skrining, kelayakan, dan riwayat donor."),
+    ("notifikasi", "Notifikasi", "Notifikasi dalam aplikasi."),
+    ("perubahan", "Umpan perubahan", "Pembaruan live: poll `GET /changes?since=<meta.seq>` setiap 5 sampai 10 detik."),
+    ("admin", "Admin", "Khusus admin: akun petugas dan API key kelompok lain."),
+    ("mock", "Mock (demo)", "Hanya saat MOCK_MODE=true; memerlukan API key admin mock."),
 ]
+LABEL = {slug: label for slug, label, _ in TAGS}
+ORDER = [slug for slug, _, _ in TAGS]
 
 
 def load(name: str) -> dict:
@@ -118,12 +99,16 @@ def main() -> None:
     for spec in (core, auth):
         schemas.update(copy.deepcopy(spec.get("components", {}).get("schemas", {})))
 
+    def _order(ops: dict) -> int:
+        tag = (next(iter(ops.values())).get("tags") or ["umum"])[0]
+        return ORDER.index(tag) if tag in ORDER else 99
+
     used = {t for ops in paths.values() for op in ops.values() if isinstance(op, dict) for t in op.get("tags", [])}
     spec = {
         "openapi": core.get("openapi", "3.1.0"),
         "info": {
             "title": "DonorKita API",
-            "version": core["info"].get("version", "1.0.0"),
+            "version": "1.0.0",
             "description": DESCRIPTION,
             "contact": {"name": "DonorKita (K02, Health) · Reza Nashwan Faizi 18224008",
                         "url": "https://github.com/rnfaizi/DonorKita"},
@@ -131,10 +116,8 @@ def main() -> None:
                         "url": f"{BASE}/docs/"},
         },
         "servers": [{"url": BASE, "description": "DonorKita di STB K02 (Cloudflare Tunnel)"}],
-        "tags": [{"name": n, "description": d} for n, d in TAGS if n in used],
-        "paths": dict(sorted(paths.items(), key=lambda kv: (
-            [t for t, _ in TAGS].index((next(iter(kv[1].values())).get("tags") or ["umum"])[0])
-            if (next(iter(kv[1].values())).get("tags") or ["umum"])[0] in [t for t, _ in TAGS] else 99, kv[0]))),
+        "tags": [{"name": label, "description": d} for slug, label, d in TAGS if slug in used],
+        "paths": dict(sorted(paths.items(), key=lambda kv: (_order(kv[1]), kv[0]))),
         "components": {
             "schemas": schemas,
             "securitySchemes": {
@@ -145,6 +128,10 @@ def main() -> None:
             },
         },
     }
+    for ops in spec["paths"].values():
+        for op in ops.values():
+            if isinstance(op, dict) and "tags" in op:
+                op["tags"] = [LABEL.get(t, t) for t in op["tags"]]
     out = os.path.join(ROOT, "gateway", "docs", "openapi.yaml")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as fh:

@@ -1,29 +1,37 @@
 openapi: 3.1.0
 info:
   title: DonorKita API
-  version: 0.2.0
-  description: "Layanan inti **DonorKita** (Health & Wellbeing, K02): mempertemukan permintaan darah dari rumah\
-    \ sakit\ndengan pendonor sukarela terdekat yang memenuhi syarat, serta kegiatan donor, stok darah, dan\nnotifikasi.\
-    \ Microservice berjalan di STB kelompok dan diakses lewat Cloudflare Tunnel.\n\n**Kontrak.** Mengikuti AGENTS.md\
-    \ klaster (Smart City × Tourism × Health). Setelah terdaftar di API\nRegistry hanya ada perubahan aditif; perubahan\
-    \ yang merusak kontrak diberitahukan dulu ke KotaSiaga dan\nJelajahLokal.\n\n**Autentikasi** (klik **Authorize**)\n\
-    - Kelompok lain (server ke server): header `X-API-Key` berisi key kelompok masing-masing (minta ke tim\n  DonorKita;\
-    \ dapat dicabut). Endpoint baca publik (`/donation-events`, `/blood-stock`, `/requests/summary`,\n  `/facilities`,\
-    \ `/changes`) menerima `X-API-Key` atau JWT.\n- Pengguna aplikasi: `POST /auth/login`, lalu `Authorization:\
-    \ Bearer <access_token>`.\n  Peran: `donor`, `requester`, `staff`, `admin`. Access token 12 jam; perbarui lewat\
-    \ `POST /auth/refresh`.\n- Akun uji (data uji): `pendonor@demo.test`, `pemohon@demo.test`, `petugas@demo.test`.\n\
-    \n**Format respons**\n- Sukses: `{\"data\": ..., \"meta\": {\"seq\", \"updated_at\", \"source\", \"stale\"}}`.\
-    \ `meta.seq` naik setiap\n  data berubah; pakai `GET /changes?since=<seq>` untuk pembaruan live (polling 5–10\
-    \ detik).\n- Error: `{\"error\": {\"code\", \"message\", \"request_id\"}}` dengan kode `invalid_api_key`, `invalid_token`,\n\
-    \  `invalid_credentials`, `forbidden`, `not_found`, `conflict`, `validation_error`, `rate_limited`,\n  `upstream_unavailable`,\
-    \ `internal_error`.\n\n**Konvensi.** JSON, kunci `snake_case`, enum huruf kecil, waktu ISO 8601 UTC (`Z`), jarak\
-    \ meter,\nkoordinat `lat`/`lon` WGS84, `bbox` = `min_lon,min_lat,max_lon,max_lat`, daftar memakai `limit`\n\
-    (maks 200) dan `offset` dengan `meta.total`.\n\n**Batas pemanggilan.** Gateway membatasi 10 permintaan/detik\
-    \ per IP (login 10/menit);\nlewat batas: `429 rate_limited` dengan `Retry-After`.\n\n**Mock mode.** Saat `meta.source\
-    \ = \"mock\"`, data uji bergerak sendiri untuk demo (input diacak, aturan\ndomain tetap berjalan).\n\n**Layanan\
-    \ Integrasi (Tugas 3).** Aplikasi mobile mengambil data KotaSiaga dan JelajahLokal lewat\n`https://donor-kita.vercel.app`\
-    \ (dokumentasi: `/docs`), bukan langsung dari API ini.\n\nRepo: https://github.com/rnfaizi/DonorKita · Base\
-    \ URL: `https://donorkita.stei.site/api`\n"
+  version: 1.0.0
+  description: 'Layanan inti DonorKita (Health & Wellbeing, K02): mempertemukan permintaan darah dari rumah sakit
+    dengan
+
+    pendonor sukarela terdekat, serta kegiatan donor, stok darah, dan notifikasi.
+
+
+    ## Autentikasi
+
+
+    | Pemanggil | Header | Keterangan |
+
+    |---|---|---|
+
+    | Kelompok lain | `X-API-Key` | Key per kelompok, dapat dicabut. Minta ke tim DonorKita. |
+
+    | Pengguna aplikasi | `Authorization: Bearer <jwt>` | Dari `POST /auth/login`; berlaku 12 jam, perbarui lewat
+    `POST /auth/refresh`. |
+
+
+    ## Format respons
+
+
+    Sukses `{"data", "meta": {"seq", "updated_at", "source", "stale"}}`; error `{"error": {"code", "message", "request_id"}}`.
+
+    Pembaruan live: `GET /changes?since=<meta.seq>` setiap 5-10 detik.
+
+
+    Repo: https://github.com/rnfaizi/DonorKita
+
+    '
   contact:
     name: DonorKita (K02, Health) · Reza Nashwan Faizi 18224008
     url: https://github.com/rnfaizi/DonorKita
@@ -34,35 +42,35 @@ servers:
 - url: https://donorkita.stei.site/api
   description: DonorKita di STB K02 (Cloudflare Tunnel)
 tags:
-- name: umum
+- name: Umum
   description: Cek layanan hidup.
-- name: auth
-  description: 'Identitas & Akses: daftar, login (JWT), refresh token, akun saat ini.'
-- name: kegiatan-donor
+- name: Autentikasi
+  description: Daftar akun, login (JWT), refresh token, akun saat ini.
+- name: Kegiatan donor
   description: Kegiatan donor terjadwal, slot per jam, dan reservasi. Endpoint baca terbuka untuk kelompok lain.
-- name: stok-darah
+- name: Stok darah
   description: Stok darah per fasilitas (cukup / menipis / kritis). Terbuka untuk kelompok lain.
-- name: lokasi
+- name: Fasilitas
   description: 'Fasilitas kesehatan: UDD, rumah sakit, BDRS. Terbuka untuk kelompok lain.'
-- name: permintaan-darah
-  description: 'Permintaan darah dari RS: pengajuan, verifikasi petugas, ringkasan per wilayah.'
-- name: pencocokan
+- name: Permintaan darah
+  description: Pengajuan permintaan darah, verifikasi petugas, ringkasan per wilayah.
+- name: Pencocokan & undangan
   description: Undangan untuk pendonor yang cocok, kode kedatangan, dan progres pencarian.
-- name: pendonor
+- name: Pendonor
   description: Profil pendonor, pra-skrining, kelayakan, dan riwayat donor.
-- name: notifikasi
+- name: Notifikasi
   description: Notifikasi dalam aplikasi.
-- name: perubahan
-  description: Umpan perubahan untuk pembaruan live (`since=<meta.seq>`).
-- name: admin
+- name: Umpan perubahan
+  description: 'Pembaruan live: poll `GET /changes?since=<meta.seq>` setiap 5 sampai 10 detik.'
+- name: Admin
   description: 'Khusus admin: akun petugas dan API key kelompok lain.'
-- name: mock
+- name: Mock (demo)
   description: Hanya saat MOCK_MODE=true; memerlukan API key admin mock.
 paths:
   /health:
     get:
       tags:
-      - umum
+      - Umum
       summary: Cek layanan hidup (publik)
       operationId: health_health_get
       responses:
@@ -78,7 +86,7 @@ paths:
   /auth/login:
     post:
       tags:
-      - auth
+      - Autentikasi
       summary: Login; mengembalikan access token (JWT) dan refresh token
       operationId: login_login_post
       requestBody:
@@ -103,7 +111,7 @@ paths:
   /auth/logout:
     post:
       tags:
-      - auth
+      - Autentikasi
       summary: Cabut refresh token
       operationId: logout_logout_post
       requestBody:
@@ -128,7 +136,7 @@ paths:
   /auth/me:
     get:
       tags:
-      - auth
+      - Autentikasi
       summary: Profil pengguna yang sedang login
       operationId: me_me_get
       responses:
@@ -148,7 +156,7 @@ paths:
   /auth/refresh:
     post:
       tags:
-      - auth
+      - Autentikasi
       summary: Tukar refresh token dengan token baru (rotasi)
       operationId: refresh_refresh_post
       requestBody:
@@ -173,7 +181,7 @@ paths:
   /auth/register:
     post:
       tags:
-      - auth
+      - Autentikasi
       summary: Daftar akun pendonor atau pemohon
       operationId: register_register_post
       requestBody:
@@ -198,7 +206,7 @@ paths:
   /donation-events:
     get:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Kegiatan donor terdekat (untuk aplikasi dan kelompok lain)
       operationId: list_events_donation_events_get
       parameters:
@@ -292,7 +300,7 @@ paths:
       - BearerJWT: []
     post:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Jadwalkan kegiatan donor (petugas)
       operationId: create_donation_events_post
       requestBody:
@@ -318,7 +326,7 @@ paths:
   /donation-events/{event_id}:
     get:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Detail kegiatan donor beserta slot
       operationId: get_event_donation_events__event_id__get
       parameters:
@@ -346,7 +354,7 @@ paths:
   /donation-events/{event_id}/cancel:
     patch:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Batalkan kegiatan donor (petugas)
       operationId: cancel_event_donation_events__event_id__cancel_patch
       parameters:
@@ -373,7 +381,7 @@ paths:
   /donation-events/{event_id}/reservations:
     post:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Pesan slot kegiatan (pendonor)
       operationId: reserve_donation_events__event_id__reservations_post
       parameters:
@@ -405,7 +413,7 @@ paths:
       - BearerJWT: []
     get:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Daftar reservasi kegiatan (petugas)
       operationId: event_reservations_donation_events__event_id__reservations_get
       parameters:
@@ -432,7 +440,7 @@ paths:
   /reservations/mine:
     get:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Reservasi saya
       operationId: my_reservations_reservations_mine_get
       responses:
@@ -452,7 +460,7 @@ paths:
   /reservations/{reservation_id}:
     delete:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Batalkan reservasi saya
       operationId: cancel_reservation_reservations__reservation_id__delete
       parameters:
@@ -479,7 +487,7 @@ paths:
   /reservations/{reservation_id}/outcome:
     post:
       tags:
-      - kegiatan-donor
+      - Kegiatan donor
       summary: Catat hasil kedatangan reservasi (petugas)
       operationId: reservation_outcome_reservations__reservation_id__outcome_post
       parameters:
@@ -512,7 +520,7 @@ paths:
   /blood-stock:
     get:
       tags:
-      - stok-darah
+      - Stok darah
       summary: Stok darah per fasilitas (untuk aplikasi dan kelompok lain)
       operationId: list_stock_blood_stock_get
       parameters:
@@ -606,7 +614,7 @@ paths:
   /blood-stock/{facility_id}:
     put:
       tags:
-      - stok-darah
+      - Stok darah
       summary: Perbarui stok darah fasilitas (petugas)
       operationId: update_stock_blood_stock__facility_id__put
       parameters:
@@ -639,7 +647,7 @@ paths:
   /facilities:
     get:
       tags:
-      - lokasi
+      - Fasilitas
       summary: Daftar fasilitas (UDD, rumah sakit, BDRS)
       operationId: list_facilities_facilities_get
       parameters:
@@ -723,7 +731,7 @@ paths:
       - BearerJWT: []
     post:
       tags:
-      - lokasi
+      - Fasilitas
       summary: Tambah fasilitas (admin)
       operationId: create_facilities_post
       requestBody:
@@ -749,7 +757,7 @@ paths:
   /facilities/{facility_id}:
     get:
       tags:
-      - lokasi
+      - Fasilitas
       summary: Detail fasilitas
       operationId: get_one_facilities__facility_id__get
       parameters:
@@ -777,7 +785,7 @@ paths:
   /requests:
     post:
       tags:
-      - permintaan-darah
+      - Permintaan darah
       summary: Ajukan permintaan darah
       operationId: create_requests_post
       requestBody:
@@ -802,7 +810,7 @@ paths:
       - BearerJWT: []
     get:
       tags:
-      - permintaan-darah
+      - Permintaan darah
       summary: Semua permintaan (petugas)
       operationId: list_all_requests_get
       parameters:
@@ -866,7 +874,7 @@ paths:
   /requests/mine:
     get:
       tags:
-      - permintaan-darah
+      - Permintaan darah
       summary: Permintaan yang saya ajukan
       operationId: mine_requests_mine_get
       parameters:
@@ -922,7 +930,7 @@ paths:
   /requests/summary:
     get:
       tags:
-      - permintaan-darah
+      - Permintaan darah
       summary: Ringkasan permintaan aktif per golongan (tanpa data pribadi)
       operationId: summary_requests_summary_get
       parameters:
@@ -954,7 +962,7 @@ paths:
   /requests/{request_id}:
     get:
       tags:
-      - permintaan-darah
+      - Permintaan darah
       summary: Detail permintaan (pemohon atau petugas)
       operationId: get_one_requests__request_id__get
       parameters:
@@ -981,7 +989,7 @@ paths:
   /requests/{request_id}/cancel:
     patch:
       tags:
-      - permintaan-darah
+      - Permintaan darah
       summary: Batalkan permintaan (pemohon atau petugas)
       operationId: cancel_requests__request_id__cancel_patch
       parameters:
@@ -1014,7 +1022,7 @@ paths:
   /requests/{request_id}/verify:
     patch:
       tags:
-      - permintaan-darah
+      - Permintaan darah
       summary: Verifikasi atau tolak permintaan (petugas)
       operationId: verify_requests__request_id__verify_patch
       parameters:
@@ -1047,7 +1055,7 @@ paths:
   /arrivals:
     post:
       tags:
-      - pencocokan
+      - Pencocokan & undangan
       summary: Catat kedatangan pendonor dengan kode undangan (petugas)
       operationId: record_arrival_arrivals_post
       requestBody:
@@ -1073,7 +1081,7 @@ paths:
   /invitations:
     get:
       tags:
-      - pencocokan
+      - Pencocokan & undangan
       summary: Undangan donor untuk saya
       operationId: my_invitations_invitations_get
       parameters:
@@ -1121,7 +1129,7 @@ paths:
   /invitations/{invitation_id}:
     get:
       tags:
-      - pencocokan
+      - Pencocokan & undangan
       summary: Detail undangan
       operationId: get_invitation_invitations__invitation_id__get
       parameters:
@@ -1148,7 +1156,7 @@ paths:
   /invitations/{invitation_id}/accept:
     post:
       tags:
-      - pencocokan
+      - Pencocokan & undangan
       summary: Terima undangan; mendapat kode kedatangan
       operationId: accept_invitations__invitation_id__accept_post
       parameters:
@@ -1175,7 +1183,7 @@ paths:
   /invitations/{invitation_id}/decline:
     post:
       tags:
-      - pencocokan
+      - Pencocokan & undangan
       summary: Tolak undangan
       operationId: decline_invitations__invitation_id__decline_post
       parameters:
@@ -1202,7 +1210,7 @@ paths:
   /requests/{request_id}/progress:
     get:
       tags:
-      - pencocokan
+      - Pencocokan & undangan
       summary: Progres pencarian pendonor (pemohon atau petugas)
       operationId: progress_requests__request_id__progress_get
       parameters:
@@ -1229,7 +1237,7 @@ paths:
   /donors/me:
     get:
       tags:
-      - pendonor
+      - Pendonor
       summary: Profil pendonor saya beserta status kelayakan
       operationId: get_me_donors_me_get
       responses:
@@ -1248,7 +1256,7 @@ paths:
       - BearerJWT: []
     put:
       tags:
-      - pendonor
+      - Pendonor
       summary: Buat atau perbarui profil pendonor
       operationId: put_me_donors_me_put
       requestBody:
@@ -1274,7 +1282,7 @@ paths:
   /donors/me/eligibility:
     get:
       tags:
-      - pendonor
+      - Pendonor
       summary: Status kelayakan saya
       operationId: my_eligibility_donors_me_eligibility_get
       responses:
@@ -1294,7 +1302,7 @@ paths:
   /donors/me/history:
     get:
       tags:
-      - pendonor
+      - Pendonor
       summary: Riwayat donasi saya
       operationId: my_history_donors_me_history_get
       responses:
@@ -1314,7 +1322,7 @@ paths:
   /donors/me/screening:
     post:
       tags:
-      - pendonor
+      - Pendonor
       summary: Kirim kuesioner pra-skrining
       operationId: screening_donors_me_screening_post
       requestBody:
@@ -1340,7 +1348,7 @@ paths:
   /notifications:
     get:
       tags:
-      - notifikasi
+      - Notifikasi
       summary: Notifikasi saya
       operationId: my_notifications_notifications_get
       parameters:
@@ -1387,7 +1395,7 @@ paths:
   /notifications/{notification_id}/read:
     post:
       tags:
-      - notifikasi
+      - Notifikasi
       summary: Tandai notifikasi sudah dibaca
       operationId: mark_read_notifications__notification_id__read_post
       parameters:
@@ -1414,7 +1422,7 @@ paths:
   /changes:
     get:
       tags:
-      - perubahan
+      - Umpan perubahan
       summary: Umpan perubahan sejak seq tertentu
       operationId: changes_changes_get
       parameters:
@@ -1453,7 +1461,7 @@ paths:
   /auth/api-keys:
     post:
       tags:
-      - admin
+      - Admin
       summary: Buat API key untuk kelompok lain (admin)
       operationId: create_key_api_keys_post
       requestBody:
@@ -1478,7 +1486,7 @@ paths:
       - BearerJWT: []
     get:
       tags:
-      - admin
+      - Admin
       summary: Daftar API key (admin)
       operationId: list_keys_api_keys_get
       responses:
@@ -1498,7 +1506,7 @@ paths:
   /auth/api-keys/{key_id}:
     delete:
       tags:
-      - admin
+      - Admin
       summary: Cabut API key (admin)
       operationId: revoke_key_api_keys__key_id__delete
       parameters:
@@ -1525,7 +1533,7 @@ paths:
   /auth/users:
     post:
       tags:
-      - admin
+      - Admin
       summary: Buat akun dengan peran apa pun, mis. petugas (admin)
       operationId: create_user_users_post
       requestBody:
@@ -1550,7 +1558,7 @@ paths:
       - BearerJWT: []
     get:
       tags:
-      - admin
+      - Admin
       summary: Daftar akun (admin)
       operationId: list_users_users_get
       responses:
@@ -1570,7 +1578,7 @@ paths:
   /_mock/scenario:
     post:
       tags:
-      - mock
+      - Mock (demo)
       summary: Picu skenario demo (hanya MOCK_MODE=true, X-API-Key admin mock)
       operationId: scenario__mock_scenario_post
       requestBody:
@@ -1596,7 +1604,7 @@ paths:
   /_mock/state:
     get:
       tags:
-      - mock
+      - Mock (demo)
       summary: Status generator mock (hanya MOCK_MODE=true, X-API-Key admin mock)
       operationId: mock_state__mock_state_get
       responses:
