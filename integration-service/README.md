@@ -49,8 +49,9 @@ Kelompok lain / uji      ──X-API-Key─────────────�
 |---|---|
 | `GET /health` | `{"status":"ok"}` |
 | `GET /integration/status` | Mode (`live`/`mock`), URL, dan kesegaran cache tiap upstream; tanpa rahasia |
-| `GET /donation-events/nearby?lat&lon&radius_m&limit` | Kegiatan donor terdekat + `area` (risiko & cuaca KotaSiaga) + `advice` per kegiatan |
-| `GET /donation-events/{id}/trip?from_lat&from_lon&dest_radius_m` | Kegiatan + `area` + `route` (rute aman dari titik asal) + `nearby_destinations` + `advice` |
+| `GET /donation-events/nearby?lat&lon&radius_m&limit` | Kegiatan donor terdekat + `area` (risiko & cuaca KotaSiaga) + `advice` + `nearest_destination` (destinasi JelajahLokal terdekat ≤ 25 km) per kegiatan |
+| `GET /destinations/nearby?lat&lon&radius_m&limit` | Destinasi wisata JelajahLokal terurut jarak, untuk lapisan peta aplikasi |
+| `GET /donation-events/{id}/trip?from_lat&from_lon&dest_radius_m` | Kegiatan + `area` + `route` (rute aman dari titik asal) + `nearby_destinations` (radius bertingkat 3 → 10 → 25 km, lihat `destinations_radius_m`) + `advice` |
 | `GET /invitations/{id}/trip?from_lat&from_lon&dest_radius_m` | Sama, untuk undangan donor (JWT pendonor) |
 | `POST /_mock/scenario` | `{"name":"upstream_down","upstream":"kotasiaga"}` atau `{"name":"recover"}`, header `X-API-Key: MOCK_ADMIN_API_KEY` |
 

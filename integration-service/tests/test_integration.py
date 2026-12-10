@@ -110,6 +110,8 @@ class FakeUpstreams:
         self.calls = []
         self.kota_fail = 0      # jumlah 500 sebelum berhasil
         self.donor_down = False
+        self.jl_far_only = False   # hanya destinasi jauh (seperti data awal JelajahLokal di Cimahi)
+        self.jl_down = False
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
@@ -145,6 +147,13 @@ class FakeUpstreams:
                      "geometry": {}, "reasons": []},
                     {"id": "r2", "distance_m": 9500, "duration_s": 960, "risk_penalty": 0.1, "max_risk_level": "safe",
                      "geometry": {}, "reasons": ["Menghindari genangan"]}]}, "meta": {}})
+        if host == "jl.test" and path == "/api/feed/destinations" and self.jl_down:
+            raise httpx.ConnectError("down")
+        if host == "jl.test" and path == "/api/feed/destinations" and self.jl_far_only:
+            return httpx.Response(200, json={"data": [
+                {"id": "1", "name": "Curug Cimahi", "category": "nature", "lat": -6.8110, "lon": 107.5560},
+                {"id": "2", "name": "Gua Pawon", "category": "nature", "lat": -6.8333, "lon": 107.4333}],
+                "meta": {"total": 2}})
         if host == "jl.test" and path == "/api/feed/destinations":
             return httpx.Response(200, json={"data": [
                 {"id": "7", "name": "Dekat", "category": "nature", "lat": -6.892, "lon": 107.611},
@@ -227,3 +236,59 @@ def test_works_without_lifespan(monkeypatch):
     r = c.get("/donation-events/evt_1/trip", headers=KEY)
     assert r.status_code == 200, r.text
     assert r.json()["data"]["area"]["risk_level"] == "danger"
+
+
+# ---------------- JelajahLokal: radius bertingkat, destinasi terdekat, lapisan peta ----------------
+
+def test_trip_widens_destination_radius_when_none_within_3km(monkeypatch):
+    fake = FakeUpstreams()
+    fake.jl_far_only = True
+    with make_client(monkeypatch, httpx.MockTransport(fake.handler), **LIVE_ENV) as c:
+        d = c.get("/donation-events/evt_1/trip", headers=KEY).json()["data"]
+    # Curug Cimahi ~10,8 km dan Gua Pawon ~20,6 km: cincin 3 km dan 10 km kosong, cincin 25 km dipakai.
+    assert [x["name"] for x in d["nearby_destinations"]] == ["Curug Cimahi", "Gua Pawon"]
+    assert d["destinations_radius_m"] == 25000
+
+
+def test_trip_keeps_3km_when_close_destination_exists(monkeypatch):
+    fake = FakeUpstreams()
+    with make_client(monkeypatch, httpx.MockTransport(fake.handler), **LIVE_ENV) as c:
+        d = c.get("/donation-events/evt_1/trip", headers=KEY).json()["data"]
+    assert d["destinations_radius_m"] == 3000 and [x["name"] for x in d["nearby_destinations"]] == ["Dekat"]
+
+
+def test_nearby_events_carry_nearest_destination(monkeypatch):
+    fake = FakeUpstreams()
+    fake.jl_far_only = True
+    with make_client(monkeypatch, httpx.MockTransport(fake.handler), **LIVE_ENV) as c:
+        body = c.get("/donation-events/nearby?lat=-6.9&lon=107.61", headers=KEY).json()
+    e = body["data"][0]
+    assert e["nearest_destination"]["name"] == "Curug Cimahi" and e["nearest_destination"]["distance_m"] > 3000
+    assert body["meta"]["upstreams"]["jelajahlokal"]["available"] is True
+    assert sum(1 for r in fake.calls if r.url.host == "jl.test") == 1  # umpan diambil sekali untuk semua kegiatan
+
+
+def test_nearby_events_survive_jelajahlokal_down(monkeypatch):
+    fake = FakeUpstreams()
+    fake.jl_down = True
+    with make_client(monkeypatch, httpx.MockTransport(fake.handler), **LIVE_ENV) as c:
+        body = c.get("/donation-events/nearby?lat=-6.9&lon=107.61", headers=KEY).json()
+    e = body["data"][0]
+    assert e["nearest_destination"] is None and "jelajahlokal_unavailable" in e["notes"]
+    assert e["area"]["risk_level"] == "danger"          # KotaSiaga tetap dipakai
+    assert body["meta"]["stale"] is True
+
+
+def test_destinations_layer(monkeypatch):
+    fake = FakeUpstreams()
+    with make_client(monkeypatch, httpx.MockTransport(fake.handler), **LIVE_ENV) as c:
+        r = c.get("/destinations/nearby?lat=-6.9&lon=107.61&radius_m=25000", headers=KEY)
+        body = r.json()
+        assert r.status_code == 200, r.text
+        assert [x["name"] for x in body["data"]] == ["Dekat", "Jauh"]       # terurut jarak, item rusak dibuang
+        assert body["data"][0]["category_label"] == "Alam"
+    fake2 = FakeUpstreams()
+    fake2.jl_down = True
+    with make_client(monkeypatch, httpx.MockTransport(fake2.handler), **LIVE_ENV) as c:
+        r = c.get("/destinations/nearby?lat=-6.9&lon=107.61", headers=KEY)
+        assert r.status_code == 503 and r.json()["error"]["code"] == "upstream_unavailable"

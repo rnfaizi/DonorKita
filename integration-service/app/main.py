@@ -166,7 +166,17 @@ def build_app(settings: Settings = default_settings, transport: Optional[httpx.A
 
     async def nearby_for(t: dict, lat: float, lon: float, radius_m: int):
         try:
-            items, r = await jl.near(lat, lon, radius_m)
+            items, r, used = await jl.near(lat, lon, radius_m)
+        except UpstreamDown:
+            mark(t, "jelajahlokal", available=False)
+            return None, None
+        mark(t, "jelajahlokal", r)
+        return items, used
+
+    async def feed_for(t: dict):
+        """Umpan JelajahLokal (cache 300 detik) atau None bila tidak tersedia."""
+        try:
+            items, r = await jl.feed()
         except UpstreamDown:
             mark(t, "jelajahlokal", available=False)
             return None
@@ -181,10 +191,10 @@ def build_app(settings: Settings = default_settings, transport: Optional[httpx.A
         return {"lat": from_lat, "lon": from_lon}
 
     async def trip(t: dict, dest_lat: float, dest_lon: float, origin: Optional[dict], dest_radius_m: int) -> dict:
-        (area, area_reason), (route, route_reason), nearby = await asyncio.gather(
+        (area, area_reason), (route, route_reason), (nearby, used_radius) = await asyncio.gather(
             area_for(t, dest_lat, dest_lon), route_for(t, origin, {"lat": dest_lat, "lon": dest_lon}),
             nearby_for(t, dest_lat, dest_lon, dest_radius_m))
-        return {"area": area, "route": route, "nearby_destinations": nearby,
+        return {"area": area, "route": route, "nearby_destinations": nearby, "destinations_radius_m": used_radius,
                 "advice": domain.travel_advice(area, route),
                 "notes": [n for n in (area_reason, route_reason) if n and n != "origin_missing"]
                 + (["jelajahlokal_unavailable"] if nearby is None else [])}
@@ -208,15 +218,34 @@ def build_app(settings: Settings = default_settings, transport: Optional[httpx.A
         mark(t, "donorkita", r)
         events = events[:limit]
         sem = asyncio.Semaphore(4)
+        feed = await feed_for(t)  # satu kali per permintaan, dipakai untuk semua kegiatan
 
         async def enrich(e):
             async with sem:
                 area, reason = await area_for(t, e["lat"], e["lon"])
+            notes = [reason] if reason else []
+            nearest = None
+            if feed is None:
+                notes.append("jelajahlokal_unavailable")
+            else:
+                nearest = jl.nearest_from(feed, e["lat"], e["lon"])
             return {**e, "area": area, "advice": domain.travel_advice(area, None),
-                    "notes": [reason] if reason else []}
+                    "nearest_destination": nearest, "notes": notes}
 
         data = await asyncio.gather(*(enrich(e) for e in events))
         return ok(list(data), t, seq=int(r.meta.get("seq", 0)))
+
+    @app.get("/destinations/nearby", summary="Destinasi wisata JelajahLokal di sekitar titik (lapisan peta)")
+    async def destinations_nearby(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
+                                  radius_m: int = Query(default=25000, ge=500, le=50000),
+                                  limit: int = Query(default=10, ge=1, le=30), who: Caller = Depends(caller)):
+        t = tracker()
+        try:
+            items, r = await jl.around(lat, lon, radius_m, limit)
+        except UpstreamDown:
+            raise ApiError(503, "upstream_unavailable", "Layanan JelajahLokal sedang tidak tersedia")
+        mark(t, "jelajahlokal", r)
+        return ok(items, t)
 
     @app.get("/donation-events/{event_id}/trip",
              summary="Rencana perjalanan ke kegiatan donor: kondisi lokasi, rute aman, destinasi sekitar")
