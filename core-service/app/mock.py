@@ -42,8 +42,30 @@ router = APIRouter(tags=["mock"])
 
 LAT_RANGE = (-6.98, -6.84)
 LON_RANGE = (107.54, 107.72)
-REQUESTERS = [User(900001 + i, "requester", f"Pemohon Mock {i + 1}") for i in range(5)]
-STAFF = User(900100, "staff", "Petugas Mock")
+FIRST_NAMES = ["Andi", "Budi", "Citra", "Dewi", "Eka", "Fajar", "Gilang", "Hana", "Indra", "Joko", "Kartika", "Lina",
+               "Maya", "Nanda", "Oki", "Putri", "Rizky", "Sari", "Taufik", "Utami", "Wahyu", "Yuni", "Zaki", "Ayu",
+               "Bayu", "Dimas", "Fitri", "Galih", "Intan", "Rina", "Asep", "Neng", "Ujang", "Euis", "Dadan", "Siti"]
+LAST_NAMES = ["Pratama", "Saputra", "Lestari", "Wijaya", "Hidayat", "Rahmawati", "Nugraha", "Permana", "Kusuma",
+              "Firmansyah", "Setiawan", "Purnama", "Suryana", "Maulana", "Anggraini", "Ramadhan", "Gunawan", "Hermawan"]
+
+
+def person_name(n: int) -> str:
+    """Nama orang yang deterministik untuk aktor demo ke-n (0, 1, 2, ...)."""
+    return f"{FIRST_NAMES[n % len(FIRST_NAMES)]} {LAST_NAMES[(n * 7 + n // len(FIRST_NAMES)) % len(LAST_NAMES)]}"
+
+
+# Lokasi kegiatan donor buatan generator: (nama tempat, penyelenggara, alamat, lat, lon). Koordinat perkiraan.
+EVENT_SITES = [
+    ("Alun-alun Bandung", "PMI Kota Bandung", "Jl. Asia Afrika, Bandung", -6.9218, 107.6070),
+    ("Balai Kota Bandung", "PMI Kota Bandung", "Jl. Wastukancana No. 2, Bandung", -6.9112, 107.6098),
+    ("Kampus ITB Ganesha", "KSR PMI Unit ITB", "Jl. Ganesha No. 10, Bandung", -6.8915, 107.6107),
+    ("Gedung Sate", "Komunitas Donor Bandung", "Jl. Diponegoro No. 22, Bandung", -6.9025, 107.6188),
+    ("Taman Lansia", "Komunitas Donor Bandung", "Jl. Cisangkuy, Bandung", -6.9030, 107.6223),
+    ("Braga", "PMI Kota Bandung", "Jl. Braga, Bandung", -6.9175, 107.6091),
+]
+
+REQUESTERS = [User(900001 + i, "requester", person_name(40 + i)) for i in range(5)]
+STAFF = User(900100, "staff", "Petugas UDD Bandung")
 DONOR_BASE = 900201
 BLOOD_WEIGHTS = {"o": 37, "b": 29, "a": 26, "ab": 8}
 
@@ -70,7 +92,7 @@ def mock_donor_ids() -> List[int]:
 
 
 def _donor(uid: int) -> User:
-    return User(uid, "donor", f"Pendonor Mock {uid - DONOR_BASE + 1}")
+    return User(uid, "donor", person_name(uid - DONOR_BASE))
 
 
 def _rand_point(rng: random.Random) -> tuple:
@@ -102,8 +124,23 @@ def prepare(conn) -> None:
         bt, rh = _blood(rng)
         lat, lon = _rand_point(rng)
         birth = f"{rng.randint(1975, 2006)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
-        donors.seed_profile(conn, uid, f"Pendonor Mock {uid - DONOR_BASE + 1}", bt, rh, birth,
+        donors.seed_profile(conn, uid, person_name(uid - DONOR_BASE), bt, rh, birth,
                             round(rng.uniform(48, 90), 1), lat, lon)
+    _rename_legacy(conn)
+
+
+def _rename_legacy(conn) -> None:
+    """Data lama di database masih berlabel 'Mock'. Ganti dengan nama yang wajar. Aman dipanggil berulang."""
+    for uid in mock_donor_ids():
+        conn.execute("UPDATE donors SET display_name = ? WHERE user_id = ? AND display_name LIKE 'Pendonor Mock%'",
+                     (person_name(uid - DONOR_BASE), uid))
+    for row in conn.execute("SELECT id FROM donation_events WHERE name LIKE '%Mock%' OR organizer LIKE '%Mock%'").fetchall():
+        site, organizer, address, lat, lon = EVENT_SITES[row["id"] % len(EVENT_SITES)]
+        conn.execute("UPDATE donation_events SET name = ?, organizer = ?, address = ?, lat = ?, lon = ? WHERE id = ?",
+                     (f"Donor Darah {site}", organizer, address, lat, lon, row["id"]))
+    conn.execute("UPDATE blood_requests SET patient_ref = 'FPD-' || substr(patient_ref, 6) WHERE patient_ref LIKE 'MOCK-%'")
+    conn.execute("UPDATE notifications SET title = replace(title, ' Mock', ''), body = replace(body, ' Mock', '') "
+                 "WHERE title LIKE '%Mock%' OR body LIKE '%Mock%'")
 
 
 def _facilities(conn, kinds=("hospital", "udd", "bdrs")) -> List:
@@ -147,7 +184,7 @@ def act_new_request(conn, rng: random.Random, *, urgency: Optional[str] = None, 
     urgency = urgency or rng.choices(["normal", "urgent", "emergency"], weights=[60, 30, 10])[0]
     hours = rng.uniform(6, 48)
     needed_by = clock.utcnow() + timedelta(seconds=hours * 3600 / settings.mock_time_scale + 600)
-    body = requests.RequestIn(facility_id=f"fac_{fac['id']}", patient_ref=f"MOCK-{rng.randint(1000, 9999)}",
+    body = requests.RequestIn(facility_id=f"fac_{fac['id']}", patient_ref=f"FPD-{rng.randint(1000, 9999)}",
                               blood_type=bt, rhesus=rh,
                               component=rng.choices(["prc", "whole_blood", "platelets"], weights=[75, 15, 10])[0],
                               units=units or rng.randint(1, 3), urgency=urgency, needed_by=needed_by)
@@ -224,12 +261,12 @@ def _ensure_events(conn, rng: random.Random) -> None:
     if upcoming >= 2:
         return
     udd = _facilities(conn, ("udd",))
-    lat, lon = _rand_point(rng)
+    site, organizer, address, lat, lon = rng.choice(EVENT_SITES)
     opens = (clock.utcnow() + timedelta(hours=1)).replace(minute=0, second=0)
-    drives.create_event(conn, name=f"Donor Darah Mock {rng.randint(100, 999)}", organizer="Komunitas Mock",
-                        facility_id=udd[0]["id"] if udd else None, address="Lokasi mock, Bandung", lat=lat, lon=lon,
+    drives.create_event(conn, name=f"Donor Darah {site}", organizer=organizer,
+                        facility_id=udd[0]["id"] if udd else None, address=address, lat=lat, lon=lon,
                         opens_at=opens, closes_at=opens + timedelta(hours=3), capacity_per_hour=4, created_by=STAFF.id)
-    state.note("event_created", "kegiatan mock baru")
+    state.note("event_created", f"kegiatan baru di {site}")
 
 
 def act_event_slots(conn, rng: random.Random) -> bool:
@@ -372,7 +409,7 @@ def run_scenario(conn, body: ScenarioIn) -> dict:
     rows = conn.execute("SELECT id FROM blood_requests WHERE requester_id >= 900000 AND status IN "
                         "('submitted', 'verified', 'searching')").fetchall()
     for r in rows:
-        _try(requests.cancel, request_id=f"req_{r['id']}", body=requests.CancelIn(reason="Reset skenario mock"),
+        _try(requests.cancel, request_id=f"req_{r['id']}", body=requests.CancelIn(reason="Reset skenario demo"),
              user=STAFF, conn=conn)
     for bt, units in (("o", 24), ("a", 15), ("b", 9), ("ab", 4)):
         udd = _facilities(conn, ("udd",))
